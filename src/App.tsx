@@ -5,6 +5,7 @@ import { CampaignLeadsPage } from './pages/CampaignLeadsPage';
 import { DailyAppointmentsPage } from './pages/DailyAppointmentsPage';
 import { LastThirtyDaysPage } from './pages/LastThirtyDaysPage';
 import { WhatsAppInboxPage } from './pages/WhatsAppInboxPage';
+import { WhatsAppOthersPage } from './pages/WhatsAppOthersPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { CalendarsPage } from './pages/CalendarsPage';
 import { CalendarConfigPage } from './pages/CalendarConfigPage';
@@ -19,7 +20,10 @@ export function App() {
           <Route path="/campaigns/:id/leads" element={<CampaignLeadsPage />} />
           <Route path="/daily-appointments" element={<DailyAppointmentsPage />} />
           <Route path="/last-30-days" element={<LastThirtyDaysPage />} />
-          <Route path="/whatsapp" element={<WhatsAppInboxPage />} />
+          <Route path="/whatsapp">
+            <Route index element={<WhatsAppInboxPage />} />
+            <Route path="others" element={<WhatsAppOthersPage />} />
+          </Route>
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/settings/calendars" element={<CalendarsPage />} />
           <Route path="/settings/calendars/:id" element={<CalendarConfigPage />} />

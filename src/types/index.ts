@@ -299,6 +299,28 @@ export interface ConversationListItem {
   old_lead_reason?: string | null;
 }
 
+export interface OtherChatListItem {
+  id: string;
+  display_name: string;
+  phone: string;
+  last_message_preview: string | null;
+  last_activity_at: string;
+  unread: boolean;
+}
+
+export interface OtherMessage {
+  id: string;
+  other_chat_id: string;
+  direction: MessageDirection;
+  sender: MessageSender;
+  body: string;
+  wati_message_id: string | null;
+  delivery_status: string | null;
+  template_name: string | null;
+  template_params: Record<string, unknown> | null;
+  created_at: string;
+}
+
 // --- Settings ---
 
 export interface MetaTokenStatus {

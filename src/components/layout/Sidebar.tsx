@@ -1,12 +1,13 @@
 import { NavLink } from 'react-router-dom';
-import { LayoutGrid, CalendarDays, Clock, MessageCircle, Settings, CalendarPlus, Store } from 'lucide-react';
+import { LayoutGrid, CalendarDays, Clock, MessageCircle, MessagesSquare, Settings, CalendarPlus, Store } from 'lucide-react';
 import { Logo } from '../ui/Logo';
 
 const navItems = [
   { to: '/campaigns', icon: LayoutGrid, label: 'Campaigns' },
   { to: '/daily-appointments', icon: CalendarDays, label: 'Daily Appointment' },
   { to: '/last-30-days', icon: Clock, label: 'Last 30 Days' },
-  { to: '/whatsapp', icon: MessageCircle, label: 'WhatsApp', badge: 'Live' },
+  { to: '/whatsapp', icon: MessageCircle, label: 'WhatsApp - Leads', badge: 'Live', end: true },
+  { to: '/whatsapp/others', icon: MessagesSquare, label: 'WhatsApp - Others', end: true },
   { to: '/settings', icon: Settings, label: 'Settings' },
 ];
 
@@ -21,10 +22,11 @@ export function Sidebar() {
       {/* Main nav */}
       <nav className="flex-1 px-3 py-6 space-y-1.5">
         <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2">Navigation</p>
-        {navItems.map(({ to, icon: Icon, label, badge }) => (
+        {navItems.map(({ to, icon: Icon, label, badge, end }) => (
           <NavLink
             key={to}
             to={to}
+            end={to === '/whatsapp' || end}
             className={({ isActive }) =>
               `flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-150 ${
                 isActive
