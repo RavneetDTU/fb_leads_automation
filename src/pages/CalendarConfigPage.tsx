@@ -10,6 +10,10 @@ import { ErrorState } from '../components/ui/States';
 
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
+function serviceLabel(svc: string): string {
+  return svc.includes('_') ? svc.replace(/_/g, ' ') : svc;
+}
+
 const NAV_SECTIONS = [
   { id: 'store', label: 'Store Details' },
   { id: 'hours', label: 'Opening Hours' },
@@ -307,7 +311,9 @@ export function CalendarConfigPage() {
                         <td className="px-4 py-3">
                           <input type="checkbox" checked readOnly className="w-4 h-4 text-brand-500" />
                         </td>
-                        <td className="px-4 py-3 font-medium text-slate-700 capitalize">{svc.replace(/_/g, ' ')}</td>
+                        <td className={`px-4 py-3 font-medium text-slate-700 ${svc.includes('_') ? 'capitalize' : ''}`}>
+                          {serviceLabel(svc)}
+                        </td>
                         <td className="px-4 py-3">
                           <input
                             type="number"
@@ -537,7 +543,7 @@ export function CalendarConfigPage() {
                         onChange={(e) => { const n=[...config.time_blocks]; n[i]={...n[i],test_type:e.target.value}; setConfig((p)=>({...p,time_blocks:n})); }}
                         className="select w-44"
                       >
-                        {config.services_offered.map((s) => <option key={s} value={s}>{s.replace(/_/g,' ')}</option>)}
+                        {config.services_offered.map((s) => <option key={s} value={s}>{serviceLabel(s)}</option>)}
                       </select>
                       <select
                         value={tb.day}
