@@ -74,6 +74,7 @@ export interface Campaign {
   final_template_name: string | null;
   followup_delay_hours: number;
   final_delay_hours: number;
+  bot_id: number;
   synced_at?: string | null;
   lead_count: number;
   messages_sent_count?: number;
@@ -94,6 +95,33 @@ export interface CampaignUpdate {
   final_template_name?: string | null;
   followup_delay_hours?: number | null;
   final_delay_hours?: number | null;
+  bot_id?: number | null;
+}
+
+export interface AgentBot {
+  slot: number;
+  name: string;
+  persona: string;
+  instructions: string;
+  steps: string[];
+  base_prompt?: string;
+}
+
+export interface BotListResponse {
+  bots: AgentBot[];
+  base_prompt: string;
+}
+
+export interface BotChatMessage {
+  id: number;
+  role: 'user' | 'assistant' | string;
+  content: string;
+  created_at?: string | null;
+}
+
+export interface BotChatResponse {
+  messages: BotChatMessage[];
+  reply?: string;
 }
 
 export interface WatiTemplateButton {

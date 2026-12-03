@@ -7,6 +7,7 @@ import { LastThirtyDaysPage } from './pages/LastThirtyDaysPage';
 import { WhatsAppInboxPage } from './pages/WhatsAppInboxPage';
 import { WhatsAppOthersPage } from './pages/WhatsAppOthersPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { BotSettingsPage } from './pages/BotSettingsPage';
 import { CalendarsPage } from './pages/CalendarsPage';
 import { CalendarConfigPage } from './pages/CalendarConfigPage';
 import { PromotionalStandPage } from './pages/PromotionalStandPage';
@@ -25,6 +26,7 @@ export function App() {
             <Route path="others" element={<WhatsAppOthersPage />} />
           </Route>
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/settings/bots/:slot" element={<BotSettingsPage />} />
           <Route path="/settings/calendars" element={<CalendarsPage />} />
           <Route path="/settings/calendars/:id" element={<CalendarConfigPage />} />
           <Route path="/promotional-stand" element={<PromotionalStandPage />} />

@@ -1,6 +1,15 @@
 import { NavLink } from 'react-router-dom';
-import { LayoutGrid, CalendarDays, Clock, MessageCircle, MessagesSquare, Settings, CalendarPlus, Store } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { LayoutGrid, CalendarDays, Clock, MessageCircle, MessagesSquare, Settings, CalendarPlus, Store, Bot } from 'lucide-react';
+import { get } from '../../lib/api';
+import type { AgentBot, BotListResponse } from '../../types';
 import { Logo } from '../ui/Logo';
+
+const BOT_SLOTS = [1, 2, 3, 4, 5];
+
+function botName(bots: AgentBot[] | undefined, slot: number): string {
+  return bots?.find((item) => item.slot === slot)?.name || `Bot ${slot}`;
+}
 
 const navItems = [
   { to: '/campaigns', icon: LayoutGrid, label: 'Campaigns' },
@@ -12,6 +21,13 @@ const navItems = [
 ];
 
 export function Sidebar() {
+  const botsQuery = useQuery<BotListResponse>({
+    queryKey: ['bots'],
+    queryFn: () => get<BotListResponse>('/api/bots'),
+    staleTime: 30_000,
+  });
+  const bots = botsQuery.data?.bots;
+
   return (
     <aside className="flex flex-col w-64 shrink-0 h-screen bg-[#0F172A] text-slate-400 sticky top-0 overflow-y-auto border-r border-slate-800/80 select-none shadow-xl">
       {/* Brand Header */}
@@ -50,6 +66,30 @@ export function Sidebar() {
             )}
           </NavLink>
         ))}
+
+        <div className="pt-6 mt-4 border-t border-slate-800/80">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 px-3 mb-2">Bots</p>
+          {BOT_SLOTS.map((slot) => (
+            <NavLink
+              key={slot}
+              to={`/settings/bots/${slot}`}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-all duration-150 ${
+                  isActive
+                    ? 'bg-slate-800 text-white shadow-sm border-l-4 border-indigo-500'
+                    : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <Bot size={18} className={isActive ? 'text-indigo-400' : 'text-slate-400'} />
+                  <span className="truncate">{botName(bots, slot)}</span>
+                </>
+              )}
+            </NavLink>
+          ))}
+        </div>
 
         {/* Calendar section */}
         <div className="pt-6 mt-4 border-t border-slate-800/80">
