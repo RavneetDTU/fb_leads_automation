@@ -7,11 +7,15 @@
 export type LeadStatus =
   | 'NEW'
   | 'TEMPLATE_SENT'
+  | 'TEMPLATE_FAILED'
   | 'UNREAD'
   | 'WAITING_FOR_REPLY'
   | 'BOOKED'
   | 'HANDED_OFF'
   | 'SUPERVISOR_FOLLOWUP'
+  | 'BENEFIT_CHECK_PENDING'
+  | 'BENEFIT_CHECK_SENT'
+  | 'BENEFIT_CHECK_CLOSED'
   | 'INACTIVE'
   | 'INACTIVE_HEARING_AID'
   | 'INACTIVE_FULL_TEST'
@@ -104,6 +108,8 @@ export interface AgentBot {
   persona: string;
   instructions: string;
   steps: string[];
+  after_rules?: string;
+  offer_prompt?: string;
   base_prompt?: string;
 }
 

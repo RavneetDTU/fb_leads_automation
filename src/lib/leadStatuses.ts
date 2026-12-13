@@ -3,11 +3,13 @@ import type { LeadStatus } from '../types';
 export const PIPELINE_STATUSES: { value: LeadStatus; label: string }[] = [
   { value: 'NEW', label: 'New Lead' },
   { value: 'TEMPLATE_SENT', label: 'Template Sent' },
+  { value: 'TEMPLATE_FAILED', label: 'template_failed' },
   { value: 'UNREAD', label: 'Unread' },
   { value: 'WAITING_FOR_REPLY', label: 'Hot Lead / Qualified' },
   { value: 'BOOKED', label: 'Booked / Responded' },
   { value: 'HANDED_OFF', label: 'Handed Off' },
   { value: 'SUPERVISOR_FOLLOWUP', label: 'Supervisor follow-up' },
+  { value: 'BENEFIT_CHECK_PENDING', label: 'Benefit Check Pending' },
 ];
 
 export const CRM_STATUSES: { value: LeadStatus; label: string }[] = [
@@ -39,9 +41,13 @@ export const CRM_STATUSES: { value: LeadStatus; label: string }[] = [
   { value: 'DECEASED', label: 'Deceased' },
   { value: 'RESCHEDULE', label: 'Reschedule' },
   { value: 'INTERESTED_NOT_NOW', label: 'Interested - Not Now' },
+  { value: 'BENEFIT_CHECK_SENT', label: 'Benefit Check Sent' },
+  { value: 'BENEFIT_CHECK_CLOSED', label: 'Benefit Check Closed' },
 ];
 
-export const ALL_LEAD_STATUSES = [...PIPELINE_STATUSES, ...CRM_STATUSES];
+export const ALL_LEAD_STATUSES = [...PIPELINE_STATUSES, ...CRM_STATUSES].sort((a, b) =>
+  a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }),
+);
 
 export const STATUS_LABELS: Record<LeadStatus, string> = Object.fromEntries(
   ALL_LEAD_STATUSES.map((s) => [s.value, s.label]),
