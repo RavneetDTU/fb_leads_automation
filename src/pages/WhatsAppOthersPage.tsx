@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
 import { Search, MessageSquare } from 'lucide-react';
 import { get } from '../lib/api';
@@ -9,6 +9,7 @@ import { ErrorState, EmptyState } from '../components/ui/States';
 import { OtherChatThread } from '../components/chat/OtherChatThread';
 
 const POLL_MS = 10_000;
+const PAGE_SIZE = 50;
 
 function getInitials(name: string): string {
   if (!name) return '?';
@@ -24,23 +25,52 @@ function getInitials(name: string): string {
 export function WhatsAppOthersPage() {
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
 
-  const chatsQuery = useQuery<OtherChatListItem[]>({
+  const chatsQuery = useInfiniteQuery({
     queryKey: ['other-chats', { search }],
-    queryFn: () => {
-      const params = new URLSearchParams({ limit: '50' });
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({
+        limit: String(PAGE_SIZE),
+        offset: String(pageParam),
+      });
       if (search) params.set('search', search);
       return get<OtherChatListItem[]>(`/api/inbox/others?${params}`);
+    },
+    getNextPageParam: (lastPage, _pages, lastOffset) => {
+      if (lastPage.length < PAGE_SIZE) return undefined;
+      return lastOffset + lastPage.length;
     },
     refetchInterval: POLL_MS,
   });
 
-  const chats = Array.isArray(chatsQuery.data) ? chatsQuery.data : [];
+  const chats = chatsQuery.data?.pages.flat() ?? [];
   const selected = chats.find((chat) => chat.id === selectedId);
+  const hasNextPage = Boolean(chatsQuery.hasNextPage);
+  const isFetchingNextPage = chatsQuery.isFetchingNextPage;
+  const fetchNextPage = chatsQuery.fetchNextPage;
+
+  useEffect(() => {
+    const root = scrollerRef.current;
+    const sentinel = sentinelRef.current;
+    if (!root || !sentinel || !hasNextPage) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting) && !isFetchingNextPage) {
+          void fetchNextPage();
+        }
+      },
+      { root, rootMargin: '240px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, chats.length]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-100">
-      <div className="w-[35%] min-w-[320px] max-w-[420px] shrink-0 flex flex-col border-r border-slate-200 bg-white shadow-soft">
+      <div className="w-[35%] min-w-[320px] max-w-[420px] h-full min-h-0 shrink-0 flex flex-col border-r border-slate-200 bg-white shadow-soft">
         <div className="px-3 py-2.5 border-b border-slate-200 bg-slate-50/70">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-base font-bold text-slate-900 tracking-tight">WhatsApp - Others</h2>
@@ -60,7 +90,7 @@ export function WhatsAppOthersPage() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+        <div ref={scrollerRef} className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
           {chatsQuery.isLoading ? (
             <div className="flex justify-center py-12"><Spinner size="md" /></div>
           ) : chatsQuery.error ? (
@@ -113,6 +143,9 @@ export function WhatsAppOthersPage() {
               );
             })
           )}
+          <div ref={sentinelRef} className="h-8 flex items-center justify-center">
+            {isFetchingNextPage ? <Spinner size="sm" /> : null}
+          </div>
         </div>
       </div>
 

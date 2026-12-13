@@ -119,6 +119,10 @@ export function OtherChatThread({ chatId, chat }: OtherChatThreadProps) {
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-semibold text-[10px]">
                         <UserCheck size={11} /> Human Agent
                       </span>
+                    ) : isOut ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-semibold text-[10px]">
+                        Sent
+                      </span>
                     ) : (
                       <span className="text-[11px] text-slate-500 font-medium">Contact</span>
                     )}
