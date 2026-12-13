@@ -321,6 +321,24 @@ export function LastThirtyDaysPage() {
     headerCheckboxRef.current.indeterminate = pageSelectedCount > 0 && !allPageSelected;
   }, [pageSelectedCount, allPageSelected]);
 
+  useEffect(() => {
+    const items = leadsQuery.data?.items;
+    if (!items) return;
+    setSelected((prev) => {
+      const ids = Object.keys(prev);
+      if (ids.length === 0) return prev;
+      let changed = false;
+      const next = { ...prev };
+      for (const lead of items) {
+        if (next[lead.id] && next[lead.id] !== lead) {
+          next[lead.id] = lead;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [leadsQuery.data]);
+
   function toggleLead(lead: LeadListItem) {
     setSelected((prev) => {
       const next = { ...prev };

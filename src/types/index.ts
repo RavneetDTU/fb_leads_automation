@@ -234,6 +234,10 @@ export interface LeadListItem {
   last_activity_at: string;
   last_reply_at?: string | null;
   created_at: string;
+  age?: number | null;
+  hearing_loss_stage?: string | null;
+  booked_at?: string | null;
+  appointment_datetime?: string | null;
 }
 
 export interface LeadPaginatedResponse {
@@ -275,6 +279,11 @@ export interface LeadDetail {
   last_activity_at: string;
   created_at: string;
   resubmission_history: LeadResubmission[];
+  age?: number | null;
+  hearing_loss_stage?: string | null;
+  booked_at?: string | null;
+  appointment_datetime?: string | null;
+  reminder_template_name?: string | null;
 }
 
 export interface LeadUpdate {
@@ -282,6 +291,8 @@ export interface LeadUpdate {
   full_name?: string | null;
   email?: string | null;
   status?: LeadStatus | null;
+  age?: number | null;
+  hearing_loss_stage?: string | null;
 }
 
 // --- Notes ---

@@ -1,11 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { get, patch, post } from '../../lib/api';
 import { ALL_LEAD_STATUSES } from '../../lib/leadStatuses';
-import type { LeadDetail, Note, LeadUpdate } from '../../types';
+import {
+  HEARING_LOSS_STAGES,
+  STAFF_SERVICES,
+  formatAppointmentSlot,
+  formatTimestamp,
+  matchStoreCalendars,
+} from '../../lib/patient';
+import type { CalendarResponse, LeadDetail, Note, LeadUpdate } from '../../types';
 import { Modal } from '../ui/Modal';
 
 import { Spinner, Skeleton } from '../ui/Spinner';
@@ -18,31 +25,43 @@ interface LeadModalProps {
   onClose: () => void;
 }
 
+const TABS = [
+  { id: 'info', label: 'Basic Info' },
+  { id: 'patient', label: 'Patient' },
+  { id: 'notes', label: 'Notes' },
+  { id: 'whatsapp', label: 'WhatsApp' },
+  { id: 'book', label: 'Book Appointment' },
+] as const;
+
+type LeadTab = (typeof TABS)[number]['id'];
+
 export function LeadModal({ leadId, open, onClose }: LeadModalProps) {
-  const [tab, setTab] = useState<'info' | 'notes' | 'whatsapp'>('info');
+  const [tab, setTab] = useState<LeadTab>('info');
 
   return (
     <Modal open={open} onClose={onClose} title="Edit Lead" subtitle="Update lead details" maxWidth="3xl" fill>
-      <div className="flex border-b border-slate-200 px-6 shrink-0">
-        {(['info', 'notes', 'whatsapp'] as const).map((t) => (
+      <div className="flex border-b border-slate-200 px-6 shrink-0 overflow-x-auto">
+        {TABS.map((t) => (
           <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
-              tab === t
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={`px-4 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
+              tab === t.id
                 ? 'border-brand-500 text-brand-600'
                 : 'border-transparent text-slate-500 hover:text-slate-700'
             }`}
           >
-            {{ info: 'Basic Info', notes: 'Notes', whatsapp: 'WhatsApp' }[t]}
+            {t.label}
           </button>
         ))}
       </div>
 
       <div className={`flex-1 min-h-0 ${tab === 'whatsapp' ? 'flex flex-col' : 'overflow-y-auto px-6 py-4'}`}>
         {tab === 'info' && <BasicInfoTab leadId={leadId} />}
+        {tab === 'patient' && <PatientTab leadId={leadId} />}
         {tab === 'notes' && <NotesTab leadId={leadId} />}
         {tab === 'whatsapp' && <LeadChatThread leadId={leadId} showIdentity={false} />}
+        {tab === 'book' && <BookAppointmentTab leadId={leadId} />}
       </div>
     </Modal>
   );
@@ -201,7 +220,253 @@ function BasicInfoTab({ leadId }: { leadId: string }) {
   );
 }
 
-// ── Tab 2: Notes ─────────────────────────────────────────────────────────────
+// ── Tab 2: Patient ───────────────────────────────────────────────────────────
+
+function PatientTab({ leadId }: { leadId: string }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { data, isLoading, error, refetch } = useQuery<LeadDetail>({
+    queryKey: ['lead', leadId],
+    queryFn: () => get<LeadDetail>(`/api/leads/${leadId}`),
+  });
+  const [edits, setEdits] = useState<Pick<LeadUpdate, 'age' | 'hearing_loss_stage'>>({});
+  const [dirty, setDirty] = useState(false);
+
+  const mutation = useMutation({
+    mutationFn: (payload: LeadUpdate) => patch<LeadDetail>(`/api/leads/${leadId}`, payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['lead', leadId] });
+      qc.invalidateQueries({ queryKey: ['leads'] });
+      qc.invalidateQueries({ queryKey: ['campaign-leads'] });
+      toast('success', 'Lead updated.');
+      setDirty(false);
+      setEdits({});
+    },
+    onError: (err: Error) => toast('error', `Failed to update: ${err.message}`),
+  });
+
+  if (isLoading) return <div className="flex justify-center py-10"><Spinner size="md" /></div>;
+  if (error) return <ErrorState message={(error as Error).message} onRetry={refetch} />;
+  if (!data) return null;
+
+  const ageValue = edits.age !== undefined ? edits.age : data.age;
+  const stageValue = edits.hearing_loss_stage !== undefined ? edits.hearing_loss_stage : data.hearing_loss_stage;
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="label">Age</label>
+          <input
+            className="input"
+            type="number"
+            min={0}
+            max={120}
+            value={ageValue ?? ''}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setEdits((prev) => ({ ...prev, age: raw === '' ? null : Number(raw) }));
+              setDirty(true);
+            }}
+          />
+        </div>
+        <div>
+          <label className="label">Hearing Loss Stage</label>
+          <select
+            className="select"
+            value={stageValue ?? ''}
+            onChange={(e) => {
+              setEdits((prev) => ({ ...prev, hearing_loss_stage: e.target.value || null }));
+              setDirty(true);
+            }}
+          >
+            <option value="">Select stage</option>
+            {HEARING_LOSS_STAGES.map((stage) => (
+              <option key={stage} value={stage}>{stage}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label">Booked at</label>
+          <input
+            className="input bg-slate-50 cursor-default"
+            value={formatTimestamp(data.booked_at, '—')}
+            readOnly
+          />
+        </div>
+        <div>
+          <label className="label">Appointment</label>
+          <input
+            className="input bg-slate-50 cursor-default"
+            value={formatAppointmentSlot(data.appointment_datetime, '—')}
+            readOnly
+          />
+        </div>
+      </div>
+
+      {dirty && (
+        <div className="flex justify-end pt-2">
+          <button
+            onClick={() => mutation.mutate(edits)}
+            disabled={mutation.isPending}
+            className="btn-primary"
+          >
+            {mutation.isPending ? <Spinner size="sm" /> : null}
+            Save Changes
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function todayIso(): string {
+  return format(new Date(), 'yyyy-MM-dd');
+}
+
+function BookAppointmentTab({ leadId }: { leadId: string }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { data, isLoading, error, refetch } = useQuery<LeadDetail>({
+    queryKey: ['lead', leadId],
+    queryFn: () => get<LeadDetail>(`/api/leads/${leadId}`),
+  });
+  const calendarsQuery = useQuery<CalendarResponse[]>({
+    queryKey: ['calendars'],
+    queryFn: () => get<CalendarResponse[]>('/api/calendars'),
+  });
+  const [storeId, setStoreId] = useState<number | ''>('');
+  const [storeTouched, setStoreTouched] = useState(false);
+  const [service, setService] = useState<string>(STAFF_SERVICES[0].key);
+  const [date, setDate] = useState(todayIso);
+  const [time, setTime] = useState('10:00');
+
+  const connected = (calendarsQuery.data ?? []).filter((calendar) => calendar.is_connected);
+
+  useEffect(() => {
+    if (storeTouched || !data || !calendarsQuery.data) return;
+    const matches = matchStoreCalendars(
+      calendarsQuery.data.filter((calendar) => calendar.is_connected),
+      data.branch,
+    );
+    if (matches.length === 1) setStoreId(matches[0].id);
+  }, [calendarsQuery.data, data, storeTouched]);
+
+  const mutation = useMutation({
+    mutationFn: () =>
+      post<LeadDetail>(`/api/leads/${leadId}/appointments`, {
+        calendar_id: storeId,
+        test_type: service,
+        date,
+        time,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['lead', leadId] });
+      qc.invalidateQueries({ queryKey: ['leads'] });
+      qc.invalidateQueries({ queryKey: ['campaign-leads'] });
+      const hasReminder = Boolean(data?.reminder_template_name?.trim());
+      toast(
+        'success',
+        hasReminder
+          ? 'Appointment booked.'
+          : 'Appointment added to the store calendar. WhatsApp reminder will not be sent.',
+      );
+      setService(STAFF_SERVICES[0].key);
+      setDate(todayIso());
+      setTime('10:00');
+    },
+    onError: (err: Error) => toast('error', `Failed to book: ${err.message}`),
+  });
+
+  if (isLoading || calendarsQuery.isLoading) {
+    return <div className="flex justify-center py-10"><Spinner size="md" /></div>;
+  }
+  if (error) return <ErrorState message={(error as Error).message} onRetry={refetch} />;
+  if (calendarsQuery.error) {
+    return <ErrorState message={(calendarsQuery.error as Error).message} onRetry={() => calendarsQuery.refetch()} />;
+  }
+  if (!data) return null;
+
+  const hasReminder = Boolean(data.reminder_template_name?.trim());
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="label">Full name</label>
+          <input className="input bg-slate-50 cursor-default" value={data.full_name} readOnly />
+        </div>
+        <div>
+          <label className="label">Phone</label>
+          <input className="input bg-slate-50 cursor-default" value={data.phone} readOnly />
+        </div>
+        <div className="col-span-2">
+          <label className="label">Campaign</label>
+          <input className="input bg-slate-50 cursor-default" value={data.campaign_name ?? '—'} readOnly />
+        </div>
+        <div className="col-span-2">
+          <label className="label">Store</label>
+          <select
+            className="select"
+            value={storeId}
+            onChange={(e) => {
+              setStoreTouched(true);
+              setStoreId(e.target.value ? Number(e.target.value) : '');
+            }}
+            disabled={connected.length === 0}
+          >
+            <option value="">Select a store</option>
+            {connected.map((calendar) => (
+              <option key={calendar.id} value={calendar.id}>
+                {calendar.display_name}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-slate-500 mt-1.5">
+            {connected.length === 0
+              ? 'Connect a store calendar before booking.'
+              : "Times are in the store's local timezone (Africa/Johannesburg by default)."}
+          </p>
+        </div>
+        <div className="col-span-2">
+          <label className="label">Service</label>
+          <select className="select" value={service} onChange={(e) => setService(e.target.value)}>
+            {STAFF_SERVICES.map((item) => (
+              <option key={item.key} value={item.key}>{item.label}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label">Date</label>
+          <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </div>
+        <div>
+          <label className="label">Time</label>
+          <input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+        </div>
+      </div>
+
+      {!hasReminder && (
+        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          This campaign has no reminder template. The appointment will still be added to the store calendar, and the day-before WhatsApp reminder will not be sent.
+        </p>
+      )}
+
+      <div className="flex justify-end pt-2">
+        <button
+          onClick={() => mutation.mutate()}
+          disabled={!storeId || !date || !time || mutation.isPending}
+          className="btn-primary"
+        >
+          {mutation.isPending ? <Spinner size="sm" /> : null}
+          Book appointment
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Tab 3: Notes ─────────────────────────────────────────────────────────────
 
 function NotesTab({ leadId }: { leadId: string }) {
   const { toast } = useToast();
